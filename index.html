@@ -315,130 +315,20 @@
         border-color: #c084fc;
       }
     </style>
-    <script src="https://connect.tiktok-minis.com/game/sdk.js"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
     <script>
-      // TikTok Mini Game SDK 初始化
-      // ⚠️ 部署前请将下面的 clientKey 替换为 Developer Portal 获取的真实 Client Key
-      if (typeof TTMinis !== "undefined") {
-        window.TTMinis = TTMinis;
-        TTMinis.game.init({
-          clientKey: "mgnro3a4gsuuolrm",
-        });
+      window.Telegram?.WebApp?.ready();
+      window.Telegram?.WebApp?.expand();
+
+      let AdController = null;
+      try {
+        if (window.Adsgram) {
+          AdController = window.Adsgram.init({ blockId: "30829" });
+        }
+      } catch (e) {
+        console.log('Adsgram init failed:', e);
       }
-      function ttGame() {
-        return typeof TTMinis !== "undefined" && TTMinis.game ? TTMinis.game : null;
-      }
-
-      // 激励视频广告封装：每次必须新建实例（TikTok 规定，不可复用）
-      // 自动尝试多条 SDK API 路径，便于排查
-      window.showTikTokRewardedAd = function (adUnitId, onReward, onClose, onError) {
-        if (typeof TTMinis === "undefined") {
-          console.warn("[TikTok][ad] TTMinis SDK 未加载");
-          if (typeof onError === "function") onError({ errMsg: "SDK not loaded" });
-          return;
-        }
-        // 列出 TTMinis 顶层所有 key，方便排查
-        try {
-          console.log("[TikTok][ad] TTMinis keys:", Object.keys(TTMinis));
-          if (TTMinis.ad) console.log("[TikTok][ad] TTMinis.ad keys:", Object.keys(TTMinis.ad));
-        } catch (e) {}
-
-        // 找到一个可用的工厂方法
-        // 注意：官方文档要求用 TTMinis.game.createRewardedVideoAd，必须放在最前面优先匹配
-        var factory = null;
-        var factoryName = "";
-        if (TTMinis.game && typeof TTMinis.game.createRewardedVideoAd === "function") {
-          factory = TTMinis.game.createRewardedVideoAd.bind(TTMinis.game);
-          factoryName = "TTMinis.game.createRewardedVideoAd";
-        } else if (TTMinis.game && typeof TTMinis.game.createRewardedAd === "function") {
-          factory = TTMinis.game.createRewardedAd.bind(TTMinis.game);
-          factoryName = "TTMinis.game.createRewardedAd";
-        } else if (TTMinis.ad && typeof TTMinis.ad.createRewardedAd === "function") {
-          factory = TTMinis.ad.createRewardedAd.bind(TTMinis.ad);
-          factoryName = "TTMinis.ad.createRewardedAd";
-        } else if (TTMinis.ad && typeof TTMinis.ad.createRewardedVideoAd === "function") {
-          factory = TTMinis.ad.createRewardedVideoAd.bind(TTMinis.ad);
-          factoryName = "TTMinis.ad.createRewardedVideoAd";
-        } else if (typeof TTMinis.createRewardedAd === "function") {
-          factory = TTMinis.createRewardedAd.bind(TTMinis);
-          factoryName = "TTMinis.createRewardedAd";
-        } else if (typeof TTMinis.createRewardedVideoAd === "function") {
-          factory = TTMinis.createRewardedVideoAd.bind(TTMinis);
-          factoryName = "TTMinis.createRewardedVideoAd";
-        }
-
-        if (!factory) {
-          console.warn("[TikTok][ad] 找不到激励广告工厂方法，请把上面打印的 keys 反馈给开发者");
-          if (typeof onError === "function") onError({ errMsg: "no rewarded ad factory" });
-          return;
-        }
-        console.log("[TikTok][ad] 使用工厂:", factoryName, "adUnitId:", adUnitId);
-
-        try {
-          // TikTok SDK 期望参数名是 adId（不是 adUnitId），同时传两个兼容不同版本
-          var maybeAd = factory({ adId: adUnitId, adUnitId: adUnitId });
-          // 工厂可能返回 ad 实例，也可能返回 Promise<ad>
-          var initAd = function (ad) {
-            if (!ad) {
-              if (typeof onError === "function") onError({ errMsg: "ad instance is null" });
-              return;
-            }
-            if (typeof ad.onClose === "function") {
-              ad.onClose(function (res) {
-                console.log("[TikTok][ad] onClose:", res);
-                if (res && res.isEnded) {
-                  if (typeof onReward === "function") onReward();
-                } else {
-                  if (typeof onClose === "function") onClose();
-                }
-              });
-            }
-            if (typeof ad.onError === "function") {
-              ad.onError(function (err) {
-                console.warn("[TikTok][ad] onError:", err);
-                if (typeof onError === "function") onError(err);
-              });
-            }
-            if (typeof ad.onLoad === "function") {
-              ad.onLoad(function () { console.log("[TikTok][ad] onLoad"); });
-            }
-            var showAd = function () {
-              try {
-                var p = ad.show && ad.show();
-                if (p && typeof p.then === "function") {
-                  p.catch(function (err) {
-                    console.warn("[TikTok][ad] show 失败:", err);
-                    if (typeof onError === "function") onError(err);
-                  });
-                }
-              } catch (e) {
-                console.warn("[TikTok][ad] show 异常:", e);
-                if (typeof onError === "function") onError(e);
-              }
-            };
-            var loadResult = ad.load && ad.load();
-            if (loadResult && typeof loadResult.then === "function") {
-              loadResult.then(showAd).catch(function (err) {
-                console.warn("[TikTok][ad] load 失败:", err);
-                if (typeof onError === "function") onError(err);
-              });
-            } else {
-              showAd();
-            }
-          };
-          if (maybeAd && typeof maybeAd.then === "function") {
-            maybeAd.then(initAd).catch(function (err) {
-              console.warn("[TikTok][ad] 工厂返回 Promise 失败:", err);
-              if (typeof onError === "function") onError(err);
-            });
-          } else {
-            initAd(maybeAd);
-          }
-        } catch (e) {
-          console.warn("[TikTok][ad] 创建广告异常:", e);
-          if (typeof onError === "function") onError(e);
-        }
-      };
     </script>
   </head>
   <body>
@@ -464,156 +354,60 @@
       <canvas id="c"></canvas>
     </div>
 
-    <!-- TikTok 功能悬浮按钮 -->
-    <div id="tt-buttons" style="
-      display: none;
-      position: fixed;
-      right: 10px;
-      top: 50%;
-      transform: translateY(-50%);
-      flex-direction: column;
-      gap: 10px;
-      z-index: 99999;
-    ">
-      <button id="tt-btn-shortcut" onclick="ttDoAddShortcut()" style="
-        width: 52px; height: 52px;
-        border-radius: 50%;
-        border: none;
-        background: rgba(0,0,0,0.65);
-        color: #fff;
-        font-size: 22px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-      " title="Add to Home Screen">🏠</button>
-      <button id="tt-btn-entrance" onclick="ttDoEntranceMission()" style="
-        width: 52px; height: 52px;
-        border-radius: 50%;
-        border: none;
-        background: rgba(0,0,0,0.65);
-        color: #fff;
-        font-size: 22px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-      " title="Visit Profile">👤</button>
-      <button id="tt-btn-ad" onclick="ttShowRewardedAd()" style="
-        width: 72px; height: 72px;
-        border-radius: 50%;
-        border: none;
-        background: rgba(212,160,23,0.9);
-        color: #fff;
-        font-size: 32px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 3px 12px rgba(0,0,0,0.5);
+    <!-- Adsgram 激励广告悬浮按钮 -->
+    <div id="ad-btn-wrap" style="display:none; position:fixed; right:10px; bottom:80px; z-index:99999;">
+      <button id="btn-ad" onclick="showInGameAd()" style="
+        width:64px; height:64px;
+        border-radius:50%;
+        border:none;
+        background:rgba(212,160,23,0.9);
+        color:#fff;
+        font-size:28px;
+        cursor:pointer;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        box-shadow:0 3px 12px rgba(0,0,0,0.5);
       " title="Watch Ad for +500 Points">🎁</button>
     </div>
 
     <script type="text/javascript">
-      var TT_AD_UNIT_ID = "ad7632895780328572935";  // TikTok 激励视频 Ad Unit ID
-      var TT_AD_REWARD = 500;               // 奖励分数，可按需调整
-
-      function ttShowRewardedAd() {
-        console.log("[TikTok][ad] button clicked, TTMinis:", typeof TTMinis);
-        var btn = document.getElementById("tt-btn-ad");
-        if (btn) { btn.disabled = true; btn.textContent = "⏳"; }
-        if (typeof TTMinis === "undefined") {
-          ttShowRewardPopup("SDK not loaded — run in TikTok sandbox");
-          if (btn) { btn.disabled = false; btn.textContent = "🎁"; }
-          return;
-        }
-        window.showTikTokRewardedAd(
-          TT_AD_UNIT_ID,
-          function () {
-            // 观看完成，发放奖励
-            ttAddScore(TT_AD_REWARD);
-            ttShowRewardPopup("+" + TT_AD_REWARD + " Points!");
-            if (btn) { btn.disabled = false; btn.textContent = "🎁"; }
-          },
-          function () {
-            // 中途关闭，不发奖励
-            ttShowRewardPopup("Ad closed — no reward");
-            if (btn) { btn.disabled = false; btn.textContent = "🎁"; }
-          },
-          function (err) {
-            console.warn("[TikTok] ad error", err);
-            var msg = "Ad failed";
-            try {
-              if (err && err.errMsg) msg = "Ad failed: " + err.errMsg;
-              else if (err && err.message) msg = "Ad failed: " + err.message;
-              else if (typeof err === "string") msg = "Ad failed: " + err;
-            } catch (e) {}
-            ttShowRewardPopup(msg);
-            if (btn) { btn.disabled = false; btn.textContent = "🎁"; }
-          }
-        );
+      function showInGameAd() {
+        if (!AdController) return;
+        var btn = document.getElementById('btn-ad');
+        if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+        AdController.show().then(() => {
+          score += 500;
+          scoreEl.textContent = score;
+          showAdPopup('+500 Points!');
+          if (btn) { btn.disabled = false; btn.textContent = '🎁'; }
+        }).catch(() => {
+          if (btn) { btn.disabled = false; btn.textContent = '🎁'; }
+        });
       }
 
-      function ttAddScore(amount) {
-        try {
-          var g = window._tkGame;
-          if (!g) return;
-          if (typeof g.addScore === "function") { g.addScore(amount); return; }
-          if (typeof g.score === "number")      { g.score += amount;  return; }
-          if (g.state && typeof g.state.addScore === "function") { g.state.addScore(amount); return; }
-          if (g.game  && typeof g.game.addScore  === "function") { g.game.addScore(amount);  return; }
-        } catch (e) {
-          console.warn("[TikTok] addScore failed", e);
-        }
+      function showReviveAd() {
+        if (!AdController) return;
+        AdController.show().then(() => {
+          lives = 1;
+          state = 'playing';
+          player.invincible = 180;
+          overlay.classList.add('hidden');
+          document.getElementById('btn-revive').style.display = 'none';
+          updateHud();
+          if (rafId) cancelAnimationFrame(rafId);
+          restartLoopClock();
+          loop();
+        }).catch(() => {});
       }
 
-      function ttShowRewardPopup(text) {
-        var el = document.createElement("div");
+      function showAdPopup(text) {
+        var el = document.createElement('div');
         el.textContent = text;
-        el.style.cssText = [
-          "position:fixed", "left:50%", "top:40%",
-          "transform:translate(-50%,-50%)",
-          "background:rgba(212,160,23,0.92)",
-          "color:#fff", "font-size:28px", "font-weight:bold",
-          "padding:16px 32px", "border-radius:12px",
-          "z-index:999999", "pointer-events:none",
-          "transition:opacity 0.5s", "opacity:1"
-        ].join(";");
+        el.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(212,160,23,0.92);color:#fff;font-size:28px;font-weight:bold;padding:16px 32px;border-radius:12px;z-index:999999;pointer-events:none;transition:opacity 0.5s;opacity:1';
         document.body.appendChild(el);
-        setTimeout(function () { el.style.opacity = "0"; }, 1200);
-        setTimeout(function () { el.parentNode && el.parentNode.removeChild(el); }, 1800);
-      }
-
-      function ttDoAddShortcut() {
-        var tt = ttGame();
-        if (!tt) return;
-        tt.addShortcut({
-          success: function () {
-            console.log("[TikTok] addShortcut success");
-            var btn = document.getElementById("tt-btn-shortcut");
-            if (btn) { btn.textContent = "✅"; btn.disabled = true; btn.style.opacity = "0.5"; }
-          },
-          fail: function (err) {
-            console.warn("[TikTok] addShortcut fail", err);
-          },
-        });
-      }
-
-      function ttDoEntranceMission() {
-        var tt = ttGame();
-        if (!tt) return;
-        tt.startEntranceMission({
-          success: function () {
-            console.log("[TikTok] startEntranceMission success");
-            var btn = document.getElementById("tt-btn-entrance");
-            if (btn) { btn.textContent = "✅"; btn.disabled = true; btn.style.opacity = "0.5"; }
-          },
-          fail: function (err) {
-            console.warn("[TikTok] startEntranceMission fail", err);
-          },
-        });
+        setTimeout(() => { el.style.opacity = '0'; }, 1200);
+        setTimeout(() => { el.parentNode && el.parentNode.removeChild(el); }, 1800);
       }
     </script>
 
@@ -626,6 +420,7 @@
         </p>
         <p id="hi-score"></p>
         <button id="ov-btn">Start Game</button>
+        <button id="btn-revive" onclick="showReviveAd()" style="display:none; margin-top:6px; padding:13px 42px; background:linear-gradient(135deg,#f59e0b,#fbbf24 60%,#fde68a); color:#fff; border:none; border-radius:10px; font-size:15px; font-weight:800; letter-spacing:0.5px; cursor:pointer; box-shadow:0 6px 24px rgba(251,191,36,0.45),inset 0 1px 0 rgba(255,255,255,0.3);">🎁 Watch Ad to Revive</button>
       </div>
       <div id="choice">
         <h2 id="choice-title">Choose an Upgrade</h2>
@@ -635,21 +430,6 @@
     </div>
 
     <script>
-      // 上报加载进度给 TikTok Mini Game 宿主，否则宿主加载蒙层永远不消失
-      (function reportTTMinisReady() {
-        if (
-          typeof TTMinis !== "undefined" &&
-          TTMinis.game &&
-          TTMinis.game.setLoadingProgress
-        ) {
-          try {
-            TTMinis.game.setLoadingProgress({ progress: 1 });
-          } catch (e) {}
-        } else {
-          setTimeout(reportTTMinisReady, 100);
-        }
-      })();
-
       const canvas = document.getElementById("c");
       const ctx = canvas.getContext("2d");
       const overlay = document.getElementById("overlay");
@@ -2252,6 +2032,10 @@
           hiEl.textContent =
             hiScore > 0 ? `Best: ${hiScore.toLocaleString()}` : "";
           ovBtn.textContent = "Play Again";
+          const btnRevive = document.getElementById('btn-revive');
+          if (btnRevive) btnRevive.style.display = AdController ? '' : 'none';
+          const adWrap = document.getElementById('ad-btn-wrap');
+          if (adWrap) adWrap.style.display = 'none';
           overlay.classList.remove("hidden");
           return;
         }
@@ -2385,6 +2169,10 @@
         choiceBox.style.display = "none";
         titleBlock.style.display = "";
         state = "playing";
+        const adWrap = document.getElementById('ad-btn-wrap');
+        if (adWrap && AdController) adWrap.style.display = 'block';
+        const btnRevive = document.getElementById('btn-revive');
+        if (btnRevive) btnRevive.style.display = 'none';
         if (rafId) cancelAnimationFrame(rafId);
         restartLoopClock();
         loop();
@@ -2407,17 +2195,6 @@
       drawStars();
       idleLoop();
 
-      // 暴露加分钩子给广告奖励逻辑使用
-      window._tkGame = {
-        addScore: function (amount) {
-          score += amount;
-          scoreEl.textContent = score;
-        },
-      };
-
-      // 游戏加载完成后显示 TikTok 功能按钮
-      var ttBtns = document.getElementById("tt-buttons");
-      if (ttBtns) ttBtns.style.display = "flex";
     </script>
   </body>
 </html>
